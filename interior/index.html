@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Always — 3D Interior</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE calm, architectural. IDEA an architect's presentation model on a turntable.
+   PICTURE the house itself, full bleed. COLOUR sky by time of day, white UI chips.
+   TYPE Figtree. LAYOUT canvas fills the screen, title top-left, views + sun along the bottom. */
+:root{color-scheme:light dark;--ink:#16202a;--chip:rgba(255,255,255,.86);--line:rgba(20,30,40,.14);--acc:#2f5d62}
+:root[data-theme=dark]{--chip:rgba(255,255,255,.86)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden}
+body{font:15px/1.45 Figtree,system-ui,sans-serif;color:var(--ink);background:linear-gradient(#6fa3d8,#dfeaf3 70%)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.chip{background:var(--chip);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:12px;box-shadow:0 4px 18px rgba(0,0,0,.12)}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Interactive 3D model of the house"></canvas>
+
+<style>
+#hd{position:fixed;top:14px;left:14px;padding:12px 16px;max-width:min(420px,calc(100vw - 120px))}
+#hd h1{margin:0;font-size:22px;line-height:1.1;font-weight:700}
+#hd p{margin:4px 0 0;font-size:13px;color:#445260}
+#hd details{margin-top:6px;font-size:13px;color:#33414e}
+#hd summary{cursor:pointer;font-weight:600;color:var(--acc)}
+#hd ul{margin:6px 0 0;padding-left:18px}
+#cmp{position:fixed;top:14px;right:14px;width:64px;height:64px;border-radius:50%;display:grid;place-items:center}
+#cmp svg{width:52px;height:52px}
+#ld{position:fixed;inset:0;display:grid;place-items:center;font-weight:600;font-size:17px;color:#16202a}
+</style>
+<header id="hd" class="chip">
+  <h1>Always — interior model</h1>
+  <div style="margin-top:4px;font-size:13px"><a href="../" style="color:var(--acc);font-weight:600">&larr; Home</a> &middot; <a href="../exterior/" style="color:var(--acc);font-weight:600">Exterior model</a></div>
+  <p>Room layout from the 1985 plans PA 85/216. Pick a floor to lift off what's above it. Drag to orbit, scroll or pinch to zoom.</p>
+  <details>
+    <summary>What's modelled</summary>
+    <ul>
+      <li>White roughcast walls; blue-green Welsh slate mansard and hipped roofs, with the extension running straight into the original roof</li>
+      <li>Plain white uPVC double glazing, no glazing bars; single-pane windows on the south-east side</li>
+      <li>White louvred shutters on all south-east ground-floor windows and the large north-east window</li>
+      <li>3-pane bi-fold doors where the garage door was</li>
+      <li>Porch: three equal windows on the south-west face; no windows beside the chimney</li>
+      <li>Paved terrace round the south-west and south-east sides; wide steps down to the drive</li><li>Ground levels and the drive are approximate</li>
+      <li>Inside: walls, doors, stairs, kitchen, bathrooms and fireplaces as drawn on the 1985 plans; no furniture yet</li>
+    </ul>
+  </details>
+</header>
+<div id="cmp" class="chip" aria-label="Compass"><svg viewBox="-30 -30 60 60"><g id="ndl"><path d="M0-24 7 0H-7z" fill="#c0392b"/><path d="M0 24 7 0H-7z" fill="#9aa5ad"/><text x="0" y="-12" font-size="9" text-anchor="middle" fill="#fff" font-weight="700" font-family="Figtree,sans-serif">N</text></g></svg></div>
+<div id="ld">Building model…</div>
+
+<style>
+#bar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;padding:10px 12px;width:max-content;max-width:calc(100vw - 20px)}
+#bar .views{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+#bar button{font:600 14px Figtree,system-ui,sans-serif;min-height:40px;padding:0 13px;border-radius:9px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
+#bar button:hover{border-color:var(--acc)}
+#bar button[aria-pressed=true]{background:var(--acc);color:#fff;border-color:var(--acc)}
+#bar button:focus-visible,#bar input:focus-visible,#bar select:focus-visible{outline:3px solid #f0b429;outline-offset:2px}
+.sun{display:flex;align-items:center;gap:8px;font-size:14px;white-space:nowrap}
+.sun input{width:150px;accent-color:var(--acc)}
+.sun select{font:14px Figtree,system-ui,sans-serif;min-height:40px;border-radius:9px;border:1px solid var(--line);padding:0 6px;background:#fff;color:var(--ink)}
+#tm{width:44px;font-variant-numeric:tabular-nums}
+@media(max-width:600px){#hd{max-width:calc(100vw - 100px);padding:10px 12px}#hd h1{font-size:18px}#hd p{display:none}.sun input{width:110px}#bar button{padding:0 10px}}
+</style>
+<style>
+#modes{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;padding-right:10px;border-right:1px solid var(--line)}
+#labels{position:fixed;inset:0;pointer-events:none}
+#labels span{position:absolute;transform:translate(-50%,-50%);font:600 13px Figtree,system-ui,sans-serif;color:#16202a;background:rgba(255,255,255,.82);padding:2px 7px;border-radius:6px;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+@media(max-width:600px){#modes{border-right:0;padding-right:0}#labels span{font-size:11px}#labels span.m{display:none!important}}
+</style>
+<div id="labels" aria-hidden="true"></div>
+<nav id="bar" class="chip">
+  <div id="modes" role="group" aria-label="Floor"></div>
+  <div class="views" id="views"></div>
+  <div class="sun">
+    <label for="ss">Sun</label>
+    <select id="ss" aria-label="Season"><option value="23.44">Midsummer</option><option value="0" selected>Equinox</option><option value="-23.44">Midwinter</option></select>
+    <input id="st" type="range" min="5" max="21" step="0.25" value="14" aria-label="Time of day (solar)">
+    <span id="tm">14:00</span>
+  </div>
+</nav>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+{
+const V = (x,y,z)=>new THREE.Vector3(x,y,z);
+/* ---------- deterministic random ---------- */
+let seed = 7; const rnd = ()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+
+/* ---------- textures (1 texture unit = 1 metre unless repeat says otherwise) ---------- */
+function tex(size, draw, tile=1, srgb=true, tileV=tile){
+  const c=document.createElement('canvas'); c.width=c.height=size; const g=c.getContext('2d'); draw(g,size);
+  const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(1/tile,1/tileV);
+  if(srgb) t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=8; return t;
+}
+const roughcast = tex(512,(g,s)=>{ g.fillStyle='#efeee9'; g.fillRect(0,0,s,s);
+  for(let i=0;i<14000;i++){ const l=78+rnd()*22, r=0.6+rnd()*2.2; g.fillStyle=`hsla(45,8%,${l}%,${0.35+rnd()*0.5})`;
+    g.beginPath(); g.arc(rnd()*s,rnd()*s,r,0,7); g.fill(); } });
+const slateT = tex(512,(g,s)=>{ const rows=4, rh=s/rows, sw=s/4, pal=['#4e6166','#56696c','#4a5b61','#5b6e71','#46585e','#52666a','#4b6062','#5a6b6f'];
+  g.fillStyle='#262f33'; g.fillRect(0,0,s,s);
+  for(let r=0;r<rows;r++){ const off=(r%2)*sw/2;
+    for(let k=-1;k<5;k++){ const x=k*sw+off, y=r*rh; const col=pal[Math.floor(rnd()*pal.length)];
+      const gr=g.createLinearGradient(0,y,0,y+rh); gr.addColorStop(0,col); gr.addColorStop(0.85,col); gr.addColorStop(1,'#2e383c');
+      g.fillStyle=gr; g.fillRect(x+1.5,y+1,sw-3,rh-2.5);
+      for(let j=0;j<60;j++){ g.fillStyle=`rgba(${rnd()<.5?255:0},${rnd()<.5?255:0},${200+rnd()*55|0},0.05)`; g.fillRect(x+rnd()*sw,y+rnd()*rh,1,2+rnd()*6); } } } },1.2,true,1.6);
+const plankT = tex(512,(g,s)=>{ const n=8,w=s/n; for(let i=0;i<n;i++){ let y=-rnd()*s; while(y<s){ const L=s*(0.35+rnd()*0.5);
+    g.fillStyle=`hsl(${28+rnd()*8},${38+rnd()*12}%,${48+rnd()*12}%)`; g.fillRect(i*w,y,w,L); g.fillStyle='rgba(60,35,15,.45)'; g.fillRect(i*w,y,w,2); g.fillRect(i*w,y,2,L);
+    for(let k=0;k<30;k++){ g.fillStyle=`rgba(90,55,25,${rnd()*.12})`; g.fillRect(i*w+rnd()*w,y+rnd()*L,1,8+rnd()*30); } y+=L; } } },1.2);
+const tileT = tex(256,(g,s)=>{ g.fillStyle='#b9b2a6'; g.fillRect(0,0,s,s); const n=4,w=s/n; for(let i=0;i<n;i++)for(let j=0;j<n;j++){ g.fillStyle=`hsl(36,${10+rnd()*6}%,${80+rnd()*6}%)`; g.fillRect(i*w+1.5,j*w+1.5,w-3,w-3);} },1.2);
+const carpetT = tex(256,(g,s)=>{ g.fillStyle='#8d8679'; g.fillRect(0,0,s,s); for(let i=0;i<14000;i++){ g.fillStyle=`hsla(35,8%,${45+rnd()*25}%,.5)`; g.fillRect(rnd()*s,rnd()*s,1,1);} },1);
+const lawnT = tex(256,(g,s)=>{ g.fillStyle='#5d7b38'; g.fillRect(0,0,s,s);
+  for(let i=0;i<9000;i++){ g.fillStyle=`hsl(${80+rnd()*25},${35+rnd()*20}%,${22+rnd()*22}%)`; g.fillRect(rnd()*s,rnd()*s,1,2+rnd()*3); } },3);
+const pavT = tex(256,(g,s)=>{ g.fillStyle='#8f8a80'; g.fillRect(0,0,s,s); const n=4, w=s/n;
+  for(let i=0;i<n;i++)for(let j=0;j<n;j++){ const l=60+rnd()*14; g.fillStyle=`hsl(38,${6+rnd()*8}%,${l}%)`; g.fillRect(i*w+2,j*w+2,w-4,w-4);
+    for(let k=0;k<120;k++){ g.fillStyle=`rgba(0,0,0,${rnd()*.08})`; g.fillRect(i*w+rnd()*w,j*w+rnd()*w,2,2);} } },2.4);
+const stoneT = tex(256,(g,s)=>{ g.fillStyle='#bdb9b0'; g.fillRect(0,0,s,s);
+  for(let i=0;i<5000;i++){ g.fillStyle=`hsla(40,6%,${55+rnd()*30}%,.5)`; g.fillRect(rnd()*s,rnd()*s,2,2); } },1);
+const driveT = tex(256,(g,s)=>{ g.fillStyle='#55585b'; g.fillRect(0,0,s,s);
+  for(let i=0;i<12000;i++){ g.fillStyle=`hsl(30,3%,${25+rnd()*30}%)`; g.fillRect(rnd()*s,rnd()*s,1.5,1.5); } },3);
+const fenceT = tex(256,(g,s)=>{ const n=8,w=s/n; for(let i=0;i<n;i++){ g.fillStyle=`hsl(26,${30+rnd()*10}%,${30+rnd()*8}%)`; g.fillRect(i*w,0,w,s); g.fillStyle='rgba(0,0,0,.35)'; g.fillRect(i*w,0,2,s);
+    for(let k=0;k<40;k++){ g.fillStyle=`rgba(0,0,0,${rnd()*.12})`; g.fillRect(i*w+rnd()*w,rnd()*s,1,10+rnd()*30);} } },1.2);
+
+/* ---------- materials ---------- */
+const std = o=>new THREE.MeshStandardMaterial(o);
+const M = {
+  render: std({map:roughcast,bumpMap:roughcast,bumpScale:2.2,roughness:.95}),
+  slate:  new THREE.MeshPhysicalMaterial({map:slateT,bumpMap:slateT,bumpScale:0.5,roughness:.7,metalness:0,specularIntensity:.25,envMapIntensity:.3}),
+  ridge:  std({color:0x3d4a4e,roughness:.6}),
+  trim:   std({color:0xf8f8f5,roughness:.35}),
+  shutter:std({color:0xf2f2ee,roughness:.45}),
+  glass:  std({color:0x3a4e58,roughness:.05,metalness:.7,envMapIntensity:1.6,emissive:0xffc77a,emissiveIntensity:0}),
+  lead:   std({color:0x596166,roughness:.55,metalness:.2}),
+  gutter: std({color:0xf3f3f0,roughness:.3,metalness:.15}),
+  pot:    std({color:0xa45634,roughness:.8}),
+  stone:  std({map:stoneT,roughness:.9}),
+  paving: std({map:pavT,roughness:.9}),
+  drive:  std({map:driveT,roughness:.95}),
+  lawn:   std({map:lawnT,roughness:1}),
+  fence:  std({map:fenceT,roughness:.9}),
+  trunk:  std({color:0x5a4332,roughness:.9}),
+  leaf:   std({color:0x4d7638,roughness:.85,flatShading:true}),
+  plaster:std({color:0xf3f1ec,roughness:.9}),
+  slab:   std({color:0xcfcac1,roughness:.95}),
+  concrete:std({color:0xa9a69f,roughness:.95,map:stoneT}),
+  earth:  std({color:0x6b5a45,roughness:1}),
+  earthO: std({color:0x6b5a45,roughness:1}),
+  wood:   std({map:plankT,roughness:.6}),
+  tile:   std({map:tileT,roughness:.4}),
+  carpet: std({map:carpetT,roughness:1}),
+  stair:  std({color:0x9a6b43,roughness:.6}),
+  door:   std({color:0xf1eee6,roughness:.5}),
+  unit:   std({color:0x7f9184,roughness:.6}),
+  worktop:std({color:0x3a3936,roughness:.35}),
+  steel:  std({color:0xb8bcbf,roughness:.25,metalness:.8}),
+  rayburn:std({color:0x2f4f3f,roughness:.3,metalness:.1}),
+  china:  std({color:0xfbfbfa,roughness:.15}),
+  copper: std({color:0xb06a3c,roughness:.35,metalness:.6}),
+  fire:   std({color:0x1d1a18,roughness:.9}),
+};
+for(const k of ['slate','trim','shutter','render','lead']) M[k].shadowSide=THREE.DoubleSide;
+
+/* ---------- geometry collector: everything merges into one mesh per material ---------- */
+const bins={};
+function worldUV(g){ const p=g.attributes.position, n=g.attributes.normal, uv=new Float32Array(p.count*2);
+  for(let i=0;i<p.count;i++){ const ax=Math.abs(n.getX(i)),ay=Math.abs(n.getY(i)),az=Math.abs(n.getZ(i));
+    let u,v; if(ay>=ax&&ay>=az){u=p.getX(i);v=p.getZ(i);} else if(ax>=az){u=p.getZ(i);v=p.getY(i);} else {u=p.getX(i);v=p.getY(i);}
+    uv[i*2]=u; uv[i*2+1]=v; } g.setAttribute('uv',new THREE.BufferAttribute(uv,2)); }
+function put(g,key,mat,world){ if(g.index) g=g.toNonIndexed(); g.clearGroups();
+  for(const a of Object.keys(g.attributes)) if(!['position','normal','uv'].includes(a)) g.deleteAttribute(a);
+  if(mat) g.applyMatrix4(mat); if(world||!g.attributes.uv) worldUV(g); (bins[key]||=[]).push(g); }
+// raw triangle builder
+const raw={};
+function tri(key,a,b,c,ua,ub,uc,hint){ let n=new THREE.Vector3().subVectors(b,a).cross(new THREE.Vector3().subVectors(c,a)).normalize();
+  if(hint && n.dot(hint)<0){ [b,c]=[c,b]; [ub,uc]=[uc,ub]; n.negate(); }
+  const r=(raw[key]||={p:[],n:[],u:[]}); for(const [v,u] of [[a,ua],[b,ub],[c,uc]]){ r.p.push(v.x,v.y,v.z); r.n.push(n.x,n.y,n.z); r.u.push(u[0],u[1]); } }
+function quad(key,a,b,c,d,ua,ub,uc,ud,hint){ tri(key,a,b,c,ua,ub,uc,hint); tri(key,a,c,d,ua,uc,ud,hint); }
+function box(x0,x1,y0,y1,z0,z1,key){ const g=new THREE.BoxGeometry(x1-x0,y1-y0,z1-z0); g.translate((x0+x1)/2,(y0+y1)/2,(z0+z1)/2); put(g,key,null,true); }
+function beam(p1,p2,w,h,key){ const d=new THREE.Vector3().subVectors(p2,p1), L=d.length(); const z=d.clone().normalize();
+  let x=new THREE.Vector3(0,1,0).cross(z); if(x.lengthSq()<1e-6) x.set(1,0,0); x.normalize(); const y=z.clone().cross(x);
+  const m=new THREE.Matrix4().makeBasis(x,y,z).setPosition(p1.clone().add(p2).multiplyScalar(.5));
+  const g=new THREE.BoxGeometry(w,h,L); put(g,key,m,true); }
+function shapeXZ(pts,holes=[]){ const s=new THREE.Shape(pts.map(p=>new THREE.Vector2(p[0],-p[1])));
+  for(const h of holes) s.holes.push(new THREE.Path(h.map(p=>new THREE.Vector2(p[0],-p[1])))); return s; }
+function prismXZ(pts,y0,y1,key,holes){ const g=new THREE.ExtrudeGeometry(shapeXZ(pts,holes),{depth:y1-y0,bevelEnabled:false,curveSegments:24});
+  g.rotateX(-Math.PI/2); g.translate(0,y0,0); put(g,key,null,true); }
+function flatXZ(pts,y,key,holes){ const g=new THREE.ShapeGeometry(shapeXZ(pts,holes)); g.rotateX(-Math.PI/2); g.translate(0,y,0); put(g,key,null,true); }
+
+/* ---------- walls: outline in [along, height]; along = world x (axis 'x') or z (axis 'z') ---------- */
+function frameOf(axis,plane,ns){ const up=V(0,1,0);
+  const n = axis==='x'? V(0,0,ns): V(ns,0,0); const u=n.clone().cross(up); const m=new THREE.Matrix4().makeBasis(u,up,n.clone().negate());
+  m.setPosition(axis==='x'? V(0,0,plane): V(plane,0,0)); const toU = a=> axis==='x'? -ns*a : ns*a; return {m,toU}; }
+function wall(axis,plane,ns,outline,holes=[],th=0.3,key='render'){ const F=frameOf(axis,plane,ns);
+  const s=new THREE.Shape(outline.map(([a,h])=>new THREE.Vector2(F.toU(a),h)));
+  for(const [a0,a1,h0,h1] of holes){ const u0=F.toU(a0),u1=F.toU(a1); s.holes.push(new THREE.Path([new THREE.Vector2(u0,h0),new THREE.Vector2(u1,h0),new THREE.Vector2(u1,h1),new THREE.Vector2(u0,h1)])); }
+  put(new THREE.ExtrudeGeometry(s,{depth:th,bevelEnabled:false}),key,F.m); return F; }
+function L(F,u0,u1,h0,h1,e0,e1,key){ const g=new THREE.BoxGeometry(Math.abs(u1-u0),h1-h0,e1-e0); g.translate((u0+u1)/2,(h0+h1)/2,(e0+e1)/2); put(g,key,F.m); }
+
+/* ---------- windows, doors, shutters ---------- */
+function ring(F,a,b,h0,h1,w,e0,e1,bot){ L(F,a,a+w,h0,h1,e0,e1,'trim'); L(F,b-w,b,h0,h1,e0,e1,'trim'); L(F,a,b,h0,h0+(bot||w),e0,e1,'trim'); L(F,a,b,h1-w,h1,e0,e1,'trim'); }
+function win(F,a0,a1,h0,h1,o={}){ let u0=F.toU(a0),u1=F.toU(a1); if(u0>u1)[u0,u1]=[u1,u0];
+  const W=u1-u0,H=h1-h0,f=0.07,type=o.type||'casement',n=o.lights||(type==='bifold'?3:W>0.9?2:1);
+  ring(F,u0,u1,h0,h1,f,0.04,0.15, type==='casement'?f:0.05);
+  L(F,u0+f,u1-f,h0+f,h1-f,0.095,0.105,'glass');
+  const lw=(W-2*f)/n;
+  for(let i=0;i<n;i++){ const a=u0+f+i*lw, b=a+lw;
+    if(i>0) L(F,a-0.03,a+0.03,h0+f,h1-f,0.04,0.15,'trim');
+    if(type==='door'){ ring(F,a+0.005,b-0.005,h0+0.05,h1-f,0.09,0.03,0.12,0.12); L(F,a+0.09,b-0.09,h0+0.17,h0+0.95,0.06,0.11,'trim'); L(F,a+0.09,b-0.09,h0+0.95,h0+1.05,0.03,0.12,'trim'); }
+    else if(type==='french'||type==='bifold'){ ring(F,a+0.005,b-0.005,h0+0.05,h1-f,0.075,0.03,0.12,0.15); }
+    else if(n>1||type==='casement') ring(F,a+0.01,b-0.01,h0+f,h1-f,0.05,0.03,0.1);
+  }
+  if(o.transom) L(F,u0+f,u1-f,h0+H*0.7-0.035,h0+H*0.7+0.035,0.03,0.15,'trim');
+  if(h0>0.2 && o.sill!==false) L(F,u0-0.07,u1+0.07,h0-0.06,h0+0.005,-0.07,0.17,'trim');
+  if(o.shutters){ const sw=Math.min(W/2,0.62);
+    for(const side of [-1,1]){ const a= side<0? u0-0.03-sw : u1+0.03, b=a+sw, e0=-0.07, e1=-0.025;
+      L(F,a,a+0.05,h0,h1,e0,e1,'shutter'); L(F,b-0.05,b,h0,h1,e0,e1,'shutter');
+      L(F,a,b,h0,h0+0.09,e0,e1,'shutter'); L(F,a,b,h1-0.09,h1,e0,e1,'shutter');
+      const mid=h0+H/2; L(F,a,b,mid-0.04,mid+0.04,e0,e1,'shutter');
+      for(let h=h0+0.12; h<h1-0.1; h+=0.055){ if(Math.abs(h-mid)<0.06) continue;
+        const g=new THREE.BoxGeometry(sw-0.1,0.05,0.008); g.rotateX(0.65); g.translate((a+b)/2,h,-0.048); put(g,'shutter',F.m); }
+      } }
+}
+
+/* ---------- roofs ---------- */
+const YU=4.8, RIDGE=8.3, T=(RIDGE-YU)/3.675; // mansard top / upper eave, ridge of original house, side pitch (~41 deg)
+function roofFace(poly,t,key){ const A=poly[0],B=poly[1]; const e=new THREE.Vector3().subVectors(B,A).setY(0).normalize(), k=Math.sqrt(1+t*t);
+  const uv=poly.map(p=>{ const d=new THREE.Vector3().subVectors(p,A); const u=d.dot(e); const hz=d.clone().setY(0).sub(e.clone().multiplyScalar(u)).length(); return [u,hz*k]; });
+  const up=V(0,1,0); tri(key,poly[0],poly[1],poly[2],uv[0],uv[1],uv[2],up); if(poly.length===4) tri(key,poly[0],poly[2],poly[3],uv[0],uv[2],uv[3],up); }
+function hip(x0,x1,z0,z1,y,t,key,fascia=[],caps=true,tE=t){ const w=x1-x0,d=z1-z0; let faces,ridge,hips;
+  const A=V(x0,y,z0),B=V(x1,y,z0),C=V(x1,y,z1),D=V(x0,y,z1);
+  let tf=null;
+  if(w>=d){ const zc=(z0+z1)/2,ry=y+d/2*t,run=(ry-y)/tE,R1=V(x0+run,ry,zc),R2=V(x1-run,ry,zc);
+    faces=[[A,B,R2,R1],[C,D,R1,R2],[D,A,R1],[B,C,R2]]; tf=[t,t,tE,tE]; ridge=[R1,R2]; hips=[[A,R1],[D,R1],[B,R2],[C,R2]]; }
+  else { const xc=(x0+x1)/2,ry=y+w/2*t,R1=V(xc,ry,z0+w/2),R2=V(xc,ry,z1-w/2);
+    faces=[[D,A,R1,R2],[B,C,R2,R1],[A,B,R1],[C,D,R2]]; ridge=[R1,R2]; hips=[[A,R1],[B,R1],[C,R2],[D,R2]]; }
+  faces.forEach((f,i)=>roofFace(f,tf?tf[i]:t,key));
+  if(caps){ if(ridge[0].distanceTo(ridge[1])>0.01) cap(ridge[0],ridge[1],true); for(const [p,q] of hips) cap(p,q); }
+  const dn=V(0,-1,0); quad('trim',A,B,C,D,[x0,z0],[x1,z0],[x1,z1],[x0,z1],dn);
+  const E={x0:[D,A],x1:[B,C],z0:[A,B],z1:[C,D]};
+  for(let s of fascia){ let r=null; if(Array.isArray(s)){ r=s.slice(1); s=s[0]; } let [p,q]=E[s];
+    if(r){ p=p.clone(); q=q.clone(); if(s[0]==='z'){ p.x=r[0]; q.x=r[1]; } else { p.z=r[0]; q.z=r[1]; } } const out=s[0]==='x'? V(s==='x0'?-1:1,0,0):V(0,0,s==='z0'?-1:1);
+    beam(p.clone().addScaledVector(out,0.02).add(V(0,-0.08,0)),q.clone().addScaledVector(out,0.02).add(V(0,-0.08,0)),0.03,0.2,'trim');
+    beam(p.clone().addScaledVector(out,0.12).add(V(0,-0.11,0)),q.clone().addScaledVector(out,0.12).add(V(0,-0.11,0)),0.17,0.14,'gutter'); }
+  return {A,B,C,D,R1:ridge[0],R2:ridge[1]};
+}
+function cap(p,q,ridge){ const o=V(0,0.04,0); beam(p.clone().add(o),q.clone().add(o),ridge?0.2:0.16,ridge?0.09:0.07,'ridge'); }
+// mansard: wall-line points P (x,z), outward normals N per segment, top inset per segment (negative = inward)
+function mansard(P,N,top){ const lv=[{o:0,h:2.42},{o:0.6,h:2.42},{o:0.6,h:2.62},{o:0.56,h:2.62},{o:0.26,h:3.0},{o:'t',h:YU}];
+  const off=(l,s)=> l.o==='t'? top[s] : l.o;
+  const line=l=>P.map((p,i)=>{ let x=p[0],z=p[1]; if(i>0){ const s=i-1; x+=N[s][0]*off(l,s); z+=N[s][1]*off(l,s); } if(i<P.length-1){ x+=N[i][0]*off(l,i); z+=N[i][1]*off(l,i); } return V(x,l.h,z); });
+  const Ls=lv.map(line);
+  const keys=['trim','trim','trim','slate','slate'];
+  for(let s=0;s<P.length-1;s++){ const n=V(N[s][0],0,N[s][1]), dir=V(P[s+1][0]-P[s][0],0,P[s+1][1]-P[s][1]).normalize();
+    let v=0;
+    for(let k=0;k<5;k++){ const a=Ls[k][s],b=Ls[k][s+1],c=Ls[k+1][s+1],d=Ls[k+1][s];
+      const dv=Math.hypot(off(lv[k+1],s)-off(lv[k],s),lv[k+1].h-lv[k].h);
+      const hint = k===0? V(0,-1,0) : k===2? V(0,1,0) : n.clone().add(V(0,0.25,0));
+      const uu=p=>p.dot(dir); quad(keys[k],a,b,c,d,[uu(a),v],[uu(b),v],[uu(c),v+dv],[uu(d),v+dv],hint);
+      if(k>=3) v+=dv; }
+    // gutter and lead flashing at the top edge
+    beam(Ls[1][s].clone().addScaledVector(n,0.09).add(V(0,0.09,0)),Ls[1][s+1].clone().addScaledVector(n,0.09).add(V(0,0.09,0)),0.17,0.14,'gutter');
+    beam(Ls[5][s].clone().add(V(0,0.03,0)),Ls[5][s+1].clone().add(V(0,0.03,0)),0.12,0.06,'lead');
+  }
+  for(const [i,s,sg] of [[0,0,-1],[P.length-1,P.length-2,1]]){ const d=V(P[s+1][0]-P[s][0],0,P[s+1][1]-P[s][1]).normalize().multiplyScalar(sg);
+    const pts=[1,2,3,4,5].map(k=>Ls[k][i]); const w=V(P[i][0],YU,P[i][1]);
+    for(let k=0;k<pts.length-1;k++) tri('render',Ls[0][i],pts[k],pts[k+1],[0,0],[0,0],[0,0],d);
+    tri('render',Ls[0][i],pts[4],w,[0,0],[0,0],[0,0],d); }
+}
+function dormer(xc,faceZ){ const w=1.45,s=3.45,top=4.6,hb=s-0.2,ww=0.58,dep=0.75;
+  const F=wall('x',faceZ,1,[[xc-w/2,hb],[xc+w/2,hb],[xc+w/2,top],[xc-w/2,top]],[[xc-ww,xc+ww,s,s+1.06]],0.12,'trim');
+  win(F,xc-ww,xc+ww,s,s+1.06,{lights:1,sill:false});
+  box(xc-w/2,xc-w/2+0.07,hb,top,faceZ-dep,faceZ,'slate'); box(xc+w/2-0.07,xc+w/2,hb,top,faceZ-dep,faceZ,'slate');
+  box(xc-w/2-0.08,xc+w/2+0.08,top,top+0.09,faceZ-dep,faceZ+0.12,'lead');
+  box(xc-w/2-0.04,xc+w/2+0.04,top-0.07,top,faceZ,faceZ+0.08,'trim');
+}
+function chimney(x0,x1,z0,z1,zn){ const y1=8.05;
+  wall('z',x1,1,[[z0,-0.3],[z1,-0.3],[z1,y1-0.35],[zn,y1-0.35],[zn,5.8],[z0,5.4]],[],x1-x0); z0=zn;
+  box(x0-0.07,x1+0.07,y1-0.35,y1-0.2,z0-0.07,z1+0.07,'render'); box(x0-0.03,x1+0.03,y1-0.2,y1,z0-0.03,z1+0.03,'render');
+  const long=(x1-x0)>(z1-z0), cx=(x0+x1)/2, cz=(z0+z1)/2;
+  for(const k of [-1,1]){ const g=new THREE.CylinderGeometry(0.1,0.13,0.45,14); g.translate(long?cx+k*(x1-x0)/4:cx,y1+0.22,long?cz:cz+k*(z1-z0)/4); put(g,'pot',null,true); } }
+function tree(x,y,z,s=1){ const g=new THREE.CylinderGeometry(0.14*s,0.24*s,2.6*s,8); g.translate(x,y+1.3*s,z); put(g,'trunk',null,true);
+  for(let i=0;i<5;i++){ const r=(1.1+rnd()*0.8)*s, b=new THREE.IcosahedronGeometry(r,1);
+    b.translate(x+(rnd()-.5)*1.6*s, y+(2.8+rnd()*1.6)*s, z+(rnd()-.5)*1.6*s); put(b,'leaf',null,true); } }
+
+/* ===================== THE HOUSE (x: SW→NE, z: NW→SE, y: up; ground floor = 0) ===================== */
+// Main (original) house 8.9 x 7.6 m; 1985 extension 10.99 x 5.075 m over the garage
+const X1=8.9, X2=19.9, ZM=7.6, ZE=5.075;
+
+// North-west wall (two full storeys), runs the full length
+let F=wall('x',0,-1,[[0,-0.3],[X1,-0.3],[X1,-2.6],[X2,-2.6],[X2,2.42],[18.3,2.42],[18.3,YU],[0,YU]],
+  [[4.94,5.99,3.64,4.62],[3.8,4.29,3.64,4.4],[2.02,2.91,1.73,4.27],[0.52,1.05,3.64,4.27],[4.53,5.83,1.02,2.2],[0.52,1.05,1.05,1.86],[12.6,13.29,3.56,4.62],[13.6,14.2,0.85,1.95]]);
+win(F,4.94,5.99,3.64,4.62); win(F,3.8,4.29,3.64,4.4); win(F,2.02,2.91,1.73,4.27,{lights:1,transom:true}); win(F,0.52,1.05,3.64,4.27);
+win(F,4.53,5.83,1.02,2.2); win(F,0.52,1.05,1.05,1.86); win(F,12.6,13.29,3.56,4.62); win(F,13.6,14.2,0.85,1.95);
+
+// Main house south-east wall: three French doors with shutters
+const FD=[1.91,4.36,6.81];
+F=wall('x',ZM,1,[[0,-0.3],[X1,-0.3],[X1,2.65],[0,2.65]],FD.map(c=>[c-0.58,c+0.58,0,2.2]));
+FD.forEach(c=>win(F,c-0.58,c+0.58,0,2.2,{type:'fixed',lights:1,shutters:true}));
+
+// Main house south-west wall: no windows either side of the chimney
+wall('z',0,-1,[[0,-0.3],[ZM,-0.3],[ZM,2.65],[6.0,2.65],[6.0,YU],[0,YU]],[[2.45,3.25,0,2.05]]);
+
+// Main house north-east wall (the part not hidden by the extension)
+F=wall('z',X1,1,[[4.3,-0.3],[ZM,-0.3],[ZM,2.65],[6.1,2.65],[6.1,YU],[4.3,YU]],[[6.5,7.25,0.85,2.2]]);
+win(F,6.5,7.25,0.85,2.2);
+
+// Extension south-east wall (exposed to garage level beyond the steps)
+const SEW=[[10.15,11.25],[15.15,16.3],[17.6,18.75]];
+F=wall('x',ZE,1,[[X1,-2.6],[X2,-2.6],[X2,2.65],[X1,2.65]],[...SEW.map(([a,b])=>[a,b,0.8,1.85]),[11.9,12.8,0,2.05]]);
+SEW.forEach(([a,b])=>win(F,a,b,0.8,1.85,{shutters:true,lights:1})); win(F,11.9,12.8,0,2.05,{type:'door',lights:1});
+
+// Extension north-east wall: shuttered window above, 3-pane bi-fold doors at lower ground (former garage door)
+F=wall('z',X2,1,[[0,-2.6],[ZE,-2.6],[ZE,2.65],[0,2.65]],[[2.0,3.4,0.93,2.03],[2.05,4.55,-2.55,-0.5]]);
+win(F,2.0,3.4,0.93,2.03,{shutters:true}); win(F,2.05,4.55,-2.55,-0.5,{type:'bifold'});
+box(X2,X2+0.08,-0.5,-0.38,2.0,4.6,'trim');
+
+// Entrance porch on the SW end: three equally spaced windows on its SW face
+const PZ0=0.95,PZ1=3.7,PX=-2.1, pw=0.55, gap=(PZ1-PZ0-3*pw)/4, PW=[0,1,2].map(i=>[PZ0+gap+i*(pw+gap),PZ0+gap+i*(pw+gap)+pw]);
+F=wall('z',PX,-1,[[PZ0,-0.3],[PZ1,-0.3],[PZ1,2.15],[PZ0,2.15]],PW.map(([a,b])=>[a,b,0.85,1.95]),0.25);
+PW.forEach(([a,b])=>win(F,a,b,0.85,1.95,{lights:1}));
+F=wall('x',PZ1,1,[[PX,-0.3],[0,-0.3],[0,2.15],[PX,2.15]],[[-1.45,-0.65,0,2.05]],0.25);
+win(F,-1.45,-0.65,0,2.05,{type:'door',lights:1});
+wall('x',PZ0,-1,[[PX,-0.3],[0,-0.3],[0,2.15],[PX,2.15]],[],0.25);
+hip(-2.35,1.7,0.75,3.9,2.15,0.857,'slate',['x0','z0','z1']);
+
+// Mansards (blue-green Welsh slate) with dormers
+mansard([[X1,ZE],[X2,ZE],[X2,0],[18.3,0]],[[0,1],[1,0],[0,-1]],[-0.55,-0.55,0.3]);
+mansard([[X1,6.1],[X1,ZM],[0,ZM],[0,6.0]],[[1,0],[0,1],[-1,0]],[0,-0.55,0.3]);
+FD.forEach(c=>dormer(c,ZM+0.1));
+[11.66,15.54,17.97].forEach(c=>dormer(c,ZE+0.1));
+
+// Upper hipped roofs
+const TE=(RIDGE-YU)/((X1+0.3-1.32)/2);
+const H1=hip(-0.3,X1,-0.3,ZM-0.55,YU,T,'slate',['z0',['x0',-0.3,4.9]],false,TE);
+const H2=hip(3.5,X2-0.55,-0.3,ZE-0.55,YU-0.01,T,'slate',[['z0',X1,18.3]],false);
+const fj=(H2.R2.y-YU)/(RIDGE-YU);
+cap(H1.R1,H1.R2,true); cap(H1.A,H1.R1); cap(H1.D,H1.R1); cap(H1.C,H1.R2); cap(H1.B.clone().lerp(H1.R2,fj),H1.R2);
+const xj=X1-(H2.R2.y-YU)/TE; cap(V(xj,H2.R2.y,H2.R2.z),H2.R2,true); cap(H2.B,H2.R2); cap(H2.C,H2.R2);
+beam(V(xj,H2.R2.y+0.02,H2.R2.z),V(X1,YU+0.01,ZE-0.55-0.01/T),0.24,0.04,'lead');
+
+// Downpipes
+function downpipe(x,z,nx,nz,out,yTop,yBot){ const px=x+nx*0.09, pz=z+nz*0.09;
+  beam(V(px,yBot,pz),V(px,yTop-0.12,pz),0.09,0.09,'gutter'); beam(V(px,yTop-0.12,pz),V(x+nx*out,yTop-0.12,z+nz*out),0.08,0.08,'gutter');
+  box(px-0.07,px+0.07,yBot,yBot+0.08,pz-0.07,pz+0.07,'gutter'); }
+[3.64,6.31,12.2,14.56].forEach(x=>downpipe(x,0,0,-1,0.42,YU-0.05,x>X1?-0.15:-0.13));
+downpipe(0.35,ZM,0,1,0.69,2.55,-0.13); downpipe(8.25,ZM,0,1,0.69,2.55,-0.13);
+downpipe(9.45,ZE,0,1,0.69,2.55,-0.13); downpipe(19.7,ZE,0,1,0.69,2.55,-2.55);
+downpipe(0,0.45,-1,0,0.42,YU-0.05,-0.13);
+// Chimneys
+chimney(-0.45,0.3,4.9,6.0,5.25);
+chimney(8.45,9.25,5.2,6.1,5.38);
+
+/* ---------- site: paved terrace round the SW and SE sides, sunken drive, wide straight steps ---------- */
+const ang=d=>d*Math.PI/180;
+const SX0=12.95, NR=13, TD=0.36, SX1=SX0+NR*TD, SZ1=9.45;   // 13 risers of ~0.185 m, steps 4.4 m wide
+const pit=[[SX0,ZE],[X2,ZE],[X2,1.6],[34,1.6],[34,13],[SX1,13],[SX1,SZ1],[SX0,SZ1]];
+// lawn in rectangles round the house and sunken drive (left open under the house so lower floors can be seen)
+[[-50,70,-40,0],[-50,0,0,60],[0,70,13,60],[34,70,0,13],[X2,34,0,1.6],[0,X1,ZM,13],[X1,SX0,ZE,13],[SX0,SX1,SZ1,13]].forEach(([a,b,c,d])=>flatXZ([[a,c],[b,c],[b,d],[a,d]],-0.15,'lawn'));
+flatXZ([[-4.5,-1.3],[0,-1.3],[0,ZM],[X1,ZM],[X1,ZE],[SX0,ZE],[SX0,10.4],[-4.5,10.4]],-0.13,'paving');
+flatXZ([[SX0,ZE],[X2,ZE],[X2,1.6],[24,1.6],[24,13],[SX1,13],[SX1,SZ1],[SX0,SZ1]],-2.55,'drive');
+quad('drive',V(24,-2.55,1.6),V(34,-0.15,1.6),V(34,-0.15,13),V(24,-2.55,13),[24,1.6],[34,1.6],[34,13],[24,13],V(0,1,0));
+for(const [a,b,top] of [[[X2,1.6],[34,1.6],-0.05],[[34,13],[SX1,13],-0.05],[[SX1,13],[SX1,SZ1],-0.05],[[SX1,SZ1+0.26],[SX0,SZ1+0.26],0.2]]){
+  const p=V(a[0],0,a[1]),q=V(b[0],0,b[1]); const d=q.clone().sub(p); const n=V(d.z,0,-d.x).normalize();
+  const mid=p.clone().add(q).multiplyScalar(.5); if(n.x*(mid.x-21)+n.z*(mid.z-5)<0) n.negate(); const o=n.multiplyScalar(top>0?0:0.13), hy=(top+2.6)/2;
+  beam(p.clone().add(o).add(V(0,-2.6+hy,0)),q.clone().add(o).add(V(0,-2.6+hy,0)),0.26,top+2.6,'stone'); }
+box(SX0-0.3,SX0,-2.56,-0.13,ZE,SZ1,'stone');
+for(let k=1;k<NR;k++) box(SX0+(k-1)*TD,SX0+k*TD,-2.56,-0.15-k*0.185,ZE,SZ1,'stone');
+// boundary fence along the NW side, and a few garden trees
+box(-12,30,-0.15,1.45,-1.36,-1.3,'fence'); for(let x=-12;x<=30;x+=2.4) box(x-0.05,x+0.05,-0.15,1.5,-1.42,-1.36,'fence');
+[[21,16,1.2],[-10,-5,1],[-13,17,1.2],[29,-6,1.1],[38,20,1.2],[-7,-9,1]].forEach(([x,z,s])=>tree(x,-0.15,z,s));
+
+/* ===================== INSIDE (from the 1985 floor plans) ===================== */
+const GF=0, FF=2.75, LG=-2.55, CL=2.6, FT=4.75;          // floor levels, GF ceiling, first-floor wall top
+// slabs, ground fill under the house
+prismXZ([[0,0],[X1,0],[X1,ZM],[0,ZM]],-0.2,0,'slab');
+prismXZ([[PX,PZ0],[0,PZ0],[0,PZ1],[PX,PZ1]],-0.2,0,'slab');
+prismXZ([[X1,0],[X2,0],[X2,ZE],[X1,ZE]],-0.2,0,'slab',[[[12.3,1.0],[13.55,1.0],[13.55,4.3],[12.3,4.3]]]);
+prismXZ([[0,0],[X1,0],[X1,ZM],[0,ZM]],CL,FF,'slab',[[[1.25,0.3],[3.7,0.3],[3.7,2.45],[1.25,2.45]]]);
+prismXZ([[X1,0],[X2,0],[X2,ZE],[X1,ZE]],CL,FF,'slab');
+prismXZ([[12.2,0],[X2,0],[X2,ZE],[12.2,ZE]],LG-0.2,LG,'concrete');
+prismXZ([[0,0],[X1,0],[X1,ZM],[0,ZM]],-1.6,-0.2,'earth'); prismXZ([[PX,PZ0],[0,PZ0],[0,PZ1],[PX,PZ1]],-1.6,-0.2,'earth');
+prismXZ([[X1,0],[12.2,0],[12.2,ZE],[X1,ZE]],-2.6,-0.2,'earth');
+
+// ground round the outside of the walls, so a cut never shows a gap under the lawn edge
+[[-2.1,21,-1.25,0],[-3.2,0,0,PZ0],[-3.2,PX,PZ0,PZ1],[-3.2,0,PZ1,ZM+1],[0,X1,ZM,ZM+1],[X1,SX0-0.32,ZE,ZM+1],[X2,21,-1.25,1.3]].forEach(([a,b,c,d])=>box(a,b,-2.65,-0.16,c,d,'earthO'));
+// floor finishes [x0,x1,z0,z1,level,key]
+[[0.3,3.7,2.45,3.35,GF,'wood'],[0.3,1.15,0.3,2.45,GF,'tile'],[PX+0.25,-0.02,PZ0+0.25,PZ1-0.25,GF,'tile'],[3.8,8.6,0.3,3.35,GF,'tile'],
+ [8.6,12.2,0.3,4.775,GF,'tile'],[0.3,5.4,3.45,7.3,GF,'wood'],[5.5,8.6,3.45,7.3,GF,'carpet'],[12.2,13.6,4.3,4.775,GF,'tile'],
+ [12.3,13.55,0.3,0.95,GF,'tile'],[13.65,14.5,0.3,4.775,GF,'tile'],[14.6,19.6,0.3,4.775,GF,'wood'],
+ [0.3,1.15,0.3,2.45,FF,'carpet'],[0.3,8.6,2.55,3.3,FF,'carpet'],[3.8,7.75,0.3,2.45,FF,'tile'],[7.85,8.6,0.3,2.45,FF,'wood'],
+ [0.3,5.25,3.42,6.8,FF,'carpet'],[5.35,8.6,3.42,6.8,FF,'carpet'],[8.6,11.55,0.3,2.45,FF,'carpet'],[11.65,14.15,0.3,2.95,FF,'tile'],
+ [8.6,14.15,2.55,4.3,FF,'carpet'],[14.25,19.3,0.3,4.3,FF,'carpet']].forEach(([a,b,c,d,y,k])=>box(a,b,y,y+0.012,c,d,k));
+
+// interior walls as boxes, with door openings: axis 'x' runs along x (thickness c0..c1 in z), 'z' runs along z
+const doors=[];
+function iw(axis,c0,c1,a0,a1,y0,y1,ops=[],key='plaster'){ let a=a0; const B=(p,q,h0,h1)=> axis==='x'? box(p,q,h0,h1,c0,c1,key) : box(c0,c1,h0,h1,p,q,key);
+  for(const [d0,d1,h,side,hinge] of [...ops].sort((u,v)=>u[0]-v[0])){ if(d0>a) B(a,d0,y0,y1); if(y0+h<y1) B(d0,d1,y0+h,y1); if(side) doors.push({axis,c:(c0+c1)/2,t:c1-c0,d0,d1,y0,h,side,hinge:hinge||0}); a=d1; }
+  if(a<a1) B(a,a1,y0,y1); }
+function doorLeaf({axis,c,t,d0,d1,y0,h,side,hinge}){ const w=d1-d0-0.06, th=Math.PI*0.42, hp=hinge? d1-0.03 : d0+0.03, dir=hinge?-1:1;
+  let g; if(axis==='x'){ g=new THREE.BoxGeometry(w,h-0.02,0.04); g.translate(dir*w/2,(h-0.02)/2,0); g.rotateY(-side*dir*th); g.translate(hp,y0,c); }
+  else { g=new THREE.BoxGeometry(0.04,h-0.02,w); g.translate(0,(h-0.02)/2,dir*w/2); g.rotateY(side*dir*th); g.translate(c,y0,hp); }
+  put(g,'door',null,true);
+  const T=t/2+0.015; // architraves
+  if(axis==='x'){ box(d0-0.06,d0,y0,y0+h+0.06,c-T,c+T,'trim'); box(d1,d1+0.06,y0,y0+h+0.06,c-T,c+T,'trim'); box(d0-0.06,d1+0.06,y0+h,y0+h+0.06,c-T,c+T,'trim'); }
+  else { box(c-T,c+T,y0,y0+h+0.06,d0-0.06,d0,'trim'); box(c-T,c+T,y0,y0+h+0.06,d1,d1+0.06,'trim'); box(c-T,c+T,y0+h,y0+h+0.06,d0-0.06,d1+0.06,'trim'); } }
+
+// ---- ground floor ----
+iw('z',1.15,1.25,0.3,2.45,GF,CL);                                           // cloaks | stairs
+iw('x',2.45,2.55,0.3,1.15,GF,CL,[[0.35,1.1,2.0,1]]);                         // cloaks door off the hall
+iw('z',3.7,3.8,0.3,3.35,GF,CL,[[2.5,3.3,2.0,1,1]]);                          // hall -> kitchen
+iw('x',3.35,3.45,0.3,8.6,GF,CL,[[2.7,3.5,2.0,1],[6.35,7.15,2.0,1]]);         // lounge / TV room doors
+iw('z',5.4,5.5,3.45,7.3,GF,CL);                                              // lounge | TV room
+iw('z',8.6,8.9,3.35,4.3,GF,CL);                                              // TV room NE wall (kitchen to breakfast left open)
+iw('z',12.2,12.3,0.3,4.3,LG,CL);                                             // stairwell SW side (retaining)
+iw('z',13.55,13.65,0.3,4.3,LG,CL,[[0.35,0.95,1.95],[0.38,0.92,1.95+2.55]]);    // stairwell NE side: garage opening + WC door
+iw('x',0.95,1.05,12.3,13.55,GF,CL);                                          // WC over the stair foot
+iw('z',14.5,14.6,0.3,4.775,GF,CL,[[1.7,2.5,2.0,1]]);                         // lobby -> store / study
+doors.push({axis:'z',c:13.6,t:0.1,d0:0.38,d1:0.92,y0:GF,h:1.95,side:1,hinge:0});
+doors.push({axis:'z',c:0.15,t:0.3,d0:2.45,d1:3.25,y0:GF,h:2.05,side:1,hinge:1});       // porch -> hall
+// ---- first floor ----
+iw('z',1.15,1.25,0.3,2.45,FF,FT);
+iw('z',3.7,3.8,0.3,2.45,FF,FT);
+iw('x',2.45,2.55,3.8,8.6,FF,FT,[[6.25,7.0,2.0,1,1],[7.95,8.5,2.0,1]]);       // bathroom, airing cupboard
+iw('z',7.75,7.85,0.3,2.45,FF,FT);
+iw('x',3.3,3.42,0.3,8.6,FF,FT,[[4.4,5.15,2.0,1,1],[6.15,6.9,2.0,1]]);        // bed 2, bed 3
+iw('z',5.25,5.35,3.42,6.8,FF,FT);
+iw('z',8.6,8.9,0.3,2.45,FF,FT); iw('z',8.6,8.9,3.3,4.3,FF,FT);
+iw('x',6.8,7.0,0.3,8.6,FF,FT,FD.map(c=>[c-0.62,c+0.62,FT-FF]),'plaster');    // knee wall under the mansard, dormer openings
+iw('x',2.45,2.55,8.9,11.6,FF,FT,[[9.7,10.45,2.0,1]]);                        // dressing room
+iw('z',11.55,11.65,0.3,2.95,FF,FT);
+iw('x',2.95,3.05,11.6,14.2,FF,FT);
+iw('z',14.15,14.25,0.3,4.3,FF,FT,[[1.3,2.05,2.0,-1],[3.15,3.95,2.0,1]]);    // en-suite, master bedroom
+iw('x',4.3,4.5,8.9,19.5,FF,FT,[11.66,15.54,17.97].map(c=>[c-0.62,c+0.62,FT-FF]));
+iw('z',19.3,19.5,0.3,4.3,FF,FT);
+// knee-wall openings start at sill height: fill below them
+for(const c of FD) box(c-0.62,c+0.62,FF,3.3,6.8,7.0,'plaster');
+for(const c of [11.66,15.54,17.97]) box(c-0.62,c+0.62,FF,3.3,4.3,4.5,'plaster');
+doors.forEach(doorLeaf);
+
+// ---- main staircase (U-shaped, 15 risers) ----
+const R=FF/15;
+for(let k=1;k<=6;k++) box(1.3,2.15,0,k*R,2.35-k*0.2333,2.35-(k-1)*0.2333,'stair');
+box(1.25,3.7,0,7*R,0.3,0.95,'stair');
+for(let k=8;k<=14;k++) box(2.75,3.7,0,k*R,0.95+(k-8)*0.2143,0.95+(k-7)*0.2143,'stair');
+box(2.15,2.75,0,FF+0.9,0.95,2.35,'plaster');                                 // spine wall between flights
+beam(V(1.25,FF+0.9,2.47),V(2.15,FF+0.9,2.47),0.06,0.06,'stair');
+for(let x=1.35;x<2.15;x+=0.12) box(x-0.015,x+0.015,FF,FF+0.9,2.455,2.485,'trim');
+// ---- garage staircase (12 risers, down towards the NW) ----
+for(let k=1;k<=11;k++) box(12.3,13.55,LG-0.05,LG+k*0.2125,1.0+(k-1)*0.3,1.0+k*0.3,'stair');
+
+// ---- kitchen, fireplaces ----
+box(3.85,7.55,0,0.86,0.3,0.9,'unit'); box(3.85,7.6,0.86,0.9,0.3,0.92,'worktop'); box(4.9,5.5,0.84,0.905,0.4,0.8,'steel');
+box(7.65,8.55,0,0.9,0.3,1.0,'rayburn'); box(7.7,8.5,0.9,0.93,0.35,0.95,'steel');
+box(0.3,0.45,0,1.15,4.95,5.95,'trim'); box(0.3,0.47,0.1,0.8,5.2,5.7,'fire'); box(0.3,0.85,0,0.04,4.9,6.0,'stone');
+box(8.45,8.6,0,1.15,4.55,5.55,'trim'); box(8.43,8.6,0.1,0.8,4.8,5.3,'fire'); box(8.05,8.6,0,0.04,4.5,5.6,'stone');
+// ---- bathroom (main house) ----
+box(3.82,4.55,FF,FF+0.55,0.32,2.05,'china'); box(5.55,5.95,FF,FF+0.42,0.32,0.85,'china'); box(5.5,6.0,FF+0.42,FF+0.85,0.3,0.48,'china');
+box(7.0,7.5,FF+0.8,FF+0.9,0.32,0.78,'china'); box(7.17,7.33,FF,FF+0.8,0.35,0.55,'china'); box(6.95,7.72,FF,FF+0.05,1.65,2.4,'china');
+{ const g=new THREE.CylinderGeometry(0.24,0.24,1.2,20); g.translate(8.22,FF+0.6,0.75); put(g,'copper',null,true); }
+// ---- en-suite ----
+box(11.7,12.45,FF,FF+0.05,0.35,1.1,'china'); box(11.7,12.45,FF,FF+0.55,1.2,2.9,'china');
+box(13.5,13.95,FF,FF+0.42,0.32,0.85,'china'); box(13.45,14.0,FF+0.42,FF+0.85,0.3,0.48,'china');
+box(13.1,13.6,FF+0.8,FF+0.9,2.45,2.92,'china'); box(13.27,13.43,FF,FF+0.8,2.7,2.9,'china');
+
+// room names, shown for the floor on view
+const ROOMS=[
+ ['GF','Porch',-1.05,2.3],['GF','Hall',2.2,2.9],['GF','Cloaks',0.72,1.2],['GF','Stairs',2.5,1.4],['GF','Kitchen',6.0,1.9],['GF','Breakfast area',10.5,2.4],
+ ['GF','Lounge',2.85,5.4],['GF','TV room',7.05,5.4],['GF','WC',12.92,0.62],['GF','Stairs to garage',12.92,2.7],['GF','Lobby',14.05,3.4],['GF','Store / study',17.1,2.5],
+ ['FF','Landing',0.72,1.4],['FF','Bathroom',5.7,1.5],['FF','Airing',8.22,1.6],['FF','Bed 2',2.8,5.1],['FF','Bed 3',6.95,5.1],['FF','Dressing room',10.2,1.4],
+ ['FF','En-suite',12.9,1.9],['FF','Landing',11.3,3.6],['FF','Master bedroom',16.8,2.3],
+ ['LG','Garage',16.6,2.6],['LG','Stairs up',12.92,2.2]];
+
+/* ---------- assemble ---------- */
+const house=new THREE.Group(), meshes={};
+for(const [k,r] of Object.entries(raw)){ const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(r.p,3)); g.setAttribute('normal',new THREE.Float32BufferAttribute(r.n,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(r.u,2)); (bins[k]||=[]).push(g); }
+const clip=new THREE.Plane(V(0,-1,0),1000), NOCLIP=['lawn','drive','paving','fence','trunk','leaf','stone','earthO'];
+for(const [k,list] of Object.entries(bins)){ const geo=mergeGeometries(list,false); const mesh=meshes[k]=new THREE.Mesh(geo,M[k]); mesh.castShadow=!['lawn','drive','paving'].includes(k); mesh.receiveShadow=true; house.add(mesh);
+  if(NOCLIP.includes(k)) continue; M[k].clippingPlanes=[clip]; M[k].clipShadows=true;
+  if(k==='glass') continue;
+  const cap=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:['slate','ridge','lead','trim'].includes(k)?0xd9d3c7:0x47423c,side:THREE.BackSide,clippingPlanes:[clip]})); house.add(cap); }
+house.rotation.y=Math.PI/4; // house x-axis points north-east, z-axis south-east
+
+/* ---------- renderer, scene, lights ---------- */
+const canvas=document.getElementById('c');
+let renderer; try{ renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'high-performance'}); }
+catch(err){ document.getElementById('ld').textContent='This browser could not start 3D graphics (WebGL). Try another browser or device.'; throw err; }
+renderer.setPixelRatio(Math.min(devicePixelRatio,innerWidth<700?1.5:2)); renderer.shadowMap.enabled=true; renderer.localClippingEnabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.0;
+const scene=new THREE.Scene(); scene.add(house);
+{ const pm=new THREE.PMREMGenerator(renderer); scene.environment=pm.fromScene(new RoomEnvironment(),0.04).texture; pm.dispose(); } scene.environmentIntensity=0.35;
+const hemi=new THREE.HemisphereLight(0xdcebff,0x5d6b46,0.9); scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xfff0dc,3); sun.castShadow=true;
+const big=renderer.capabilities.maxTextureSize>=8192 && innerWidth>700; sun.shadow.mapSize.set(big?4096:2048,big?4096:2048);
+Object.assign(sun.shadow.camera,{left:-28,right:28,top:28,bottom:-28,near:1,far:160}); sun.shadow.bias=-0.0004; sun.shadow.normalBias=0.03;
+const centre=house.localToWorld(V(11,1,5)); sun.target.position.copy(centre); scene.add(sun,sun.target);
+
+let dirty=true; const invalidate=()=>{ dirty=true; };
+const camera=new THREE.PerspectiveCamera(38,1,0.1,600);
+const controls=new OrbitControls(camera,canvas); controls.enableDamping=true; controls.maxPolarAngle=Math.PI/2-0.02; controls.minDistance=5; controls.maxDistance=140; controls.addEventListener('change',invalidate);
+
+/* ---------- sun position (lat 54.1 N), sky colour ---------- */
+const lat=ang(54.1), mix=(a,b,t)=>a.map((v,i)=>Math.round(v+(b[i]-v)*t)), rgb=c=>`rgb(${c.join(',')})`;
+function setSun(){ const t=+st.value, dec=ang(+ss.value), H=ang(15*(t-12));
+  const alt=Math.asin(Math.sin(lat)*Math.sin(dec)+Math.cos(lat)*Math.cos(dec)*Math.cos(H));
+  const azS=Math.atan2(Math.sin(H),Math.cos(H)*Math.sin(lat)-Math.tan(dec)*Math.cos(lat)), az=azS+Math.PI;
+  const dir=V(Math.sin(az)*Math.cos(alt),Math.sin(alt),-Math.cos(az)*Math.cos(alt));
+  sun.position.copy(centre).addScaledVector(dir,80);
+  const day=THREE.MathUtils.smoothstep(alt,ang(-4),ang(8)), gold=1-THREE.MathUtils.smoothstep(alt,ang(2),ang(22));
+  sun.intensity=3.1*day; sun.color.setRGB(1,1-0.28*gold,1-0.5*gold);
+  hemi.intensity=0.25+0.7*day; scene.environmentIntensity=0.12+0.25*day;
+  M.glass.emissiveIntensity=0.55*(1-day);
+  const top=mix(mix([14,26,46],[93,127,176],day),[111,163,216],day*(1-gold)), hor=mix(mix([42,58,85],[243,200,154],day),[223,234,243],day*(1-gold));
+  document.body.style.background=`linear-gradient(${rgb(top)},${rgb(hor)} 70%)`;
+  invalidate(); tm.textContent=`${String(Math.floor(t)).padStart(2,'0')}:${String(Math.round((t%1)*60)).padStart(2,'0')}`; }
+const st=document.getElementById('st'), ss=document.getElementById('ss'), tm=document.getElementById('tm');
+st.addEventListener('input',setSun); ss.addEventListener('change',setSun); setSun();
+
+/* ---------- views ---------- */
+const VIEWS={ 'Front':[[9,3.6,50],[9,3.6,0]], 'South-east':[[-3,8,29],[10.5,2.2,5]], 'North-east':[[41,4,13],[17,0,3]], 'North-west':[[14,9,-25],[10,2.5,2]], 'South-west':[[-19,5,10],[3,2,3.5]], 'Drive':[[29,-1.0,9],[18,-0.9,3.4]], 'Top':[[10.5,52,4.6],[10.5,0,4.5]] };
+const vb=document.getElementById('views'); let tween=null;
+function go(name,instant){ const [p,t]=VIEWS[name], P=house.localToWorld(V(...p)), Tg=house.localToWorld(V(...t));
+  const fit=Math.min(3,Math.max(1,0.55/(Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*camera.aspect))); P.sub(Tg).multiplyScalar(fit).add(Tg);
+  for(const b of vb.children) b.setAttribute('aria-pressed',b.textContent===name);
+  if(instant||matchMedia('(prefers-reduced-motion:reduce)').matches){ camera.position.copy(P); controls.target.copy(Tg); controls.update(); return; }
+  tween={p0:camera.position.clone(),t0:controls.target.clone(),P,Tg,s:performance.now()}; invalidate(); }
+const MODES={ 'Outside':[1000,null], 'First floor':[FF+1.45,'FF'], 'Ground floor':[1.45,'GF'], 'Garage level':[LG+1.5,'LG'] };
+const MV={ 'First floor':[[9,FF+17,21],[9.5,FF,3.6]], 'Ground floor':[[9,15,20],[9.5,0,3.6]], 'Garage level':[[24,8,15],[16,LG,2.6]] };
+const mb=document.getElementById('modes'), lab=document.getElementById('labels'); let level=null;
+mb.innerHTML=Object.keys(MODES).map(n=>`<button type="button" aria-pressed="${n==='Outside'}">${n}</button>`).join('');
+const slug=n=>n.toLowerCase().replace(/ /g,'-');
+function setMode(n,instant){ const [h,l]=MODES[n]; clip.constant=h; level=l; for(const b of mb.children) b.setAttribute('aria-pressed',b.textContent===n);
+  meshes.leaf.visible=meshes.trunk.visible=!l; M.glass.transparent=!!l; M.glass.opacity=l?0.25:1; M.glass.depthWrite=!l; M.glass.needsUpdate=true; invalidate();
+  try{ history.replaceState(null,'',l?'#'+slug(n):location.pathname+location.search); }catch(e){}
+  const MINOR=['Cloaks','Stairs','WC','Lobby','Airing','Stairs to garage','Stairs up'];
+  lab.innerHTML=l? ROOMS.filter(r=>r[0]===l).map(r=>`<span${MINOR.includes(r[1])?' class="m"':''}>${r[1]}</span>`).join('') : '';
+  if(MV[n]){ VIEWS[n]=MV[n]; go(n,instant); delete VIEWS[n]; } }
+mb.addEventListener('click',e=>{ const b=e.target.closest('button'); if(b) setMode(b.textContent); });
+const LY={GF:0.15,FF:FF+0.15,LG:LG+0.15};
+function placeLabels(){ if(!level) return; const rs=ROOMS.filter(r=>r[0]===level), sp=lab.children, w=innerWidth, h=innerHeight;
+  for(let i=0;i<rs.length;i++){ const p=house.localToWorld(V(rs[i][2],LY[level],rs[i][3])).project(camera); const el=sp[i];
+    if(p.z>1){ el.style.display='none'; continue; } el.style.display=''; el.style.left=((p.x+1)/2*w)+'px'; el.style.top=((1-p.y)/2*h)+'px'; } }
+vb.innerHTML=Object.keys(VIEWS).map(n=>`<button type="button" aria-pressed="false">${n}</button>`).join('');
+vb.addEventListener('click',e=>{ const b=e.target.closest('button'); if(b) go(b.textContent); });
+controls.addEventListener('start',()=>{ tween=null; for(const b of vb.children) b.setAttribute('aria-pressed','false'); });
+
+function resize(){ invalidate(); const w=innerWidth,h=innerHeight; renderer.setSize(w,h,false); camera.aspect=w/h; camera.fov=w<h?55:38; camera.updateProjectionMatrix(); }
+addEventListener('resize',resize); resize(); go('South-east',true);
+const fromHash=()=>{ const n=Object.keys(MODES).find(m=>'#'+slug(m)===location.hash); if(n) setMode(n,true); };
+addEventListener('hashchange',fromHash); fromHash();
+
+const ndl=document.getElementById('ndl'), ld=document.getElementById('ld'); let first=true;
+renderer.setAnimationLoop(now=>{
+  if(tween){ const k=Math.min(1,(now-tween.s)/900), e=k<.5?2*k*k:1-(-2*k+2)**2/2; camera.position.lerpVectors(tween.p0,tween.P,e); controls.target.lerpVectors(tween.t0,tween.Tg,e); if(k>=1) tween=null; dirty=true; }
+  if(controls.update()) dirty=true;
+  if(!dirty) return; dirty=false;
+  renderer.render(scene,camera); placeLabels();
+  const f=V().subVectors(controls.target,camera.position); ndl.setAttribute('transform',`rotate(${-Math.atan2(f.x,-f.z)*180/Math.PI})`);
+  if(first){ first=false; ld.remove(); }
+});
+}
+</script>
+</body>
+</html>
